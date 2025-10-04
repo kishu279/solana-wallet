@@ -1,28 +1,62 @@
-import { Connection, Keypair, LAMPORTS_PER_SOL } from "@solana/web3.js";
+import {
+  Connection,
+  Keypair,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  sendAndConfirmTransaction,
+  SystemProgram,
+  Transaction,
+} from "@solana/web3.js";
 
-// creating the connection to the devnet cluster
-const connection = new Connection("https://api.devnet.solana.com");
+(async () => {
+  try {
+    const connection = new Connection("http://127.0.0.1:8899", "confirmed");
+    console.log("connection success");
 
-// generate the keypair
-const keyPair = Keypair.generate();
+    // creating the keypair
+    const payer = Keypair.generate();
+    const receiverPublicKey = Keypair.generate().publicKey;
 
-console.log("Public Key:", keyPair.publicKey.toBase58());
+    console.log("Requesting airdrop...");
+    // generating airdrop
+    const balance = 2 * 1e9 || LAMPORTS_PER_SOL;
+    const signature = await connection.requestAirdrop(payer.publicKey, balance);
+    console.log("Airdrop confirmed.");
 
-// requesting airdrop of 1 SOL
-const lamports = 1 * 1e9 || LAMPORTS_PER_SOL; // 1 SOL = 10^9 lamports
-const signature = await connection.requestAirdrop(keyPair.publicKey, lamports);
+    // confirming the airdrop
+    const getLatestBlockhash = await connection.getLatestBlockhash();
 
-// get the latest blockhash
-const { blockhash, lastValidBlockHeight } =
-  await connection.getLatestBlockhash();
+    // confirming the transaction
+    await connection.confirmTransaction(
+      { signature, ...getLatestBlockhash },
+      "confirmed"
+    );
 
-// confirm the transaction
-await connection.confirmTransaction({
-  blockhash,
-  lastValidBlockHeight,
-  signature,
-});
+    // creating the transfer instruction
+    const transferInstruction = SystemProgram.transfer({
+      fromPubkey: payer.publicKey,
+      toPubkey: receiverPublicKey,
+      lamports: balance / 2,
+    });
 
-// get the balance of the account
-const balance = await connection.getBalance(keyPair.publicKey);
-console.log("Balance:", balance / LAMPORTS_PER_SOL, "SOL");
+    // creating the transaction
+    const transaction = new Transaction().add(transferInstruction); // many instructions can be added to the transaction
+
+    // sending and confirming the transaction
+    const transactionSignature = await sendAndConfirmTransaction(
+      connection,
+      transaction,
+      [payer]
+    );
+
+    console.log("Transfer Transaction Signature:", transactionSignature);
+
+    // get the balance of the reciever
+    const receiverBalance = await connection.getBalance(receiverPublicKey);
+    const payerBalance = await connection.getBalance(payer.publicKey);
+    console.log("Payer Balance:", `${payerBalance}`);
+    console.log("Receiver Balance:", `${receiverBalance}`);
+  } catch (err) {
+    console.error(err);
+  }
+})();
