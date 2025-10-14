@@ -1,6 +1,6 @@
 "use client";
 
-import React, { FC, useMemo } from "react";
+import React, { FC, useMemo, ReactNode } from "react";
 import {
   ConnectionProvider,
   WalletProvider,
@@ -17,7 +17,11 @@ import { clusterApiUrl } from "@solana/web3.js";
 import "@solana/wallet-adapter-react-ui/styles.css";
 import BalanceDisplay from "./display-wallet";
 
-function Wallet() {
+interface WalletProps {
+  children?: ReactNode;
+}
+
+function Wallet({ children }: WalletProps) {
   // The network can be set to 'devnet', 'testnet', or 'mainnet-beta'.
   const network = WalletAdapterNetwork.Devnet;
 
@@ -41,6 +45,7 @@ function Wallet() {
           <div>
             <BalanceDisplay />
           </div>
+          {children}
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
